@@ -1,0 +1,10 @@
+{
+  "prompt": "fg:#00ff00 bg:#000000 bold",
+  "prompt.username": "fg:#00ff5f bold",
+  "prompt.hostname": "fg:#5fffff",
+  "prompt.path": "fg:#ffff5f",
+  "prompt.symbol.ok": "fg:#00ff00 bold",
+  "prompt.symbol.err": "fg:#ff0000 bold",
+  "output": "fg:#d0d0d0",
+  "error": "fg:#ffffff bg:#5f0000 bold"
+}

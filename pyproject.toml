@@ -1,0 +1,16 @@
+[project]
+name = "current-shell"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "bashlex>=0.18",
+    "ollama>=0.6.1",
+    "prompt-toolkit>=3.0.52",
+    "pytest>=9.0.3",
+    "requests>=2.33.1",
+]
+
+[project.scripts]
+current-shell = "current_shell.main:main"
