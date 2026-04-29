@@ -210,5 +210,6 @@ logs
 
 .vscode/
 .history
-t*.py
 d*.py
+.idea/
+*.txt
