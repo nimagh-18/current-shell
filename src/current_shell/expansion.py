@@ -85,7 +85,7 @@ def expand_history(state: ShellState, line: str) -> str:
             line_tokens[i] = histories[-1]
         elif token.startswith("!") and len(token) > 1 and token[1:].isdigit():
             index = int(token[1:])
-            # شماره‌گذاری ۱-based مثل خروجی history:
+
             if not (1 <= index <= len(histories)):
                 print(f"history: {token}: event not found", file=sys.stderr)
                 state.last_exit_code = 1

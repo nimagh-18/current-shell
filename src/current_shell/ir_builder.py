@@ -39,7 +39,7 @@ def build_pipe_line(ast) -> Pipeline:
 
 
 def build_command_list(ast_root) -> CommandList:
-    print("raw_ast:", ast_root)
+    # print("raw_ast:", ast_root)
     command_list = CommandList()
 
     for node in ast_root:

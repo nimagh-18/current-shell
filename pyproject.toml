@@ -1,7 +1,7 @@
 [project]
 name = "current-shell"
 version = "0.1.0"
-description = "Add your description here"
+description = "A modular POSIX-style interactive shell written in Python with AST-to-IR parsing, pipelines, redirection, job control, themes, and optional local LLM integration."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
     "ollama>=0.6.1",
     "prompt-toolkit>=3.0.52",
     "pytest>=9.0.3",
+    "rich>=15.0.0",
 ]
 
 [project.scripts]

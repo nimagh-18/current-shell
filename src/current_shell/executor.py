@@ -39,7 +39,7 @@ def execute_command_list(state: ShellState, clist: CommandList) -> int:
 
 
 def execute_pipeline(state: ShellState, pipeline: Pipeline) -> int:
-    print("Executing pipeline:", pipeline, file=sys.stderr)
+    # print("Executing pipeline:", pipeline, file=sys.stderr)
 
     child_pids: list[int] = []
 
@@ -49,7 +49,7 @@ def execute_pipeline(state: ShellState, pipeline: Pipeline) -> int:
     pgid: int | None = None  # process group id for this pipeline
 
     for index, cmd in enumerate(pipeline.commands):
-        print(f"Pipeline command {index}:", cmd)
+        # print(f"Pipeline command {index}:", cmd)
 
         state.increment_command_number()
 
@@ -179,6 +179,7 @@ def execute_process(state: ShellState, cmd: Command, is_in_child: bool = False) 
                 last_job = state.jobs.get_last_job()
                 print(f"[{last_job.job_id}] {pid}")
                 return 0
+
             _, status = os.waitpid(pid, 0)
             return os.WEXITSTATUS(status)
 

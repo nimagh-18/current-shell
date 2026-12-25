@@ -3,14 +3,8 @@ import sys
 from bashlex import parser
 
 from current_shell.ai_integration import (
-    CommandRisk,
-    check_command_safety,
-    get_ai_response,
-    get_flag_obj,
+    get_ai_command,
     get_is_ai_prompt,
-    get_system_prompt,
-    parse_ai_response,
-    parse_prompt,
 )
 from current_shell.aliases import AliasManager
 from current_shell.environment import Environment
@@ -36,6 +30,7 @@ from current_shell.theme_loader import load_theme
 def main():
     is_first_prompt = True
     is_ai_prompt = False
+    ai_command: str = ""
 
     state = ShellState(Environment(), Options(), AliasManager(), ".history")
     state.history_backend = FilteredHistory(str(state.history_path))
@@ -57,38 +52,10 @@ def main():
             is_ai_prompt = get_is_ai_prompt(user_cmd)
 
             if is_ai_prompt:
-                user_cmd_no_prefix = user_cmd[len("ai: ") :]
-                user_prompt, flags = parse_prompt(user_cmd_no_prefix, {"v", "f"})
-                ai_flages = get_flag_obj(flags)
-                system_prompt = get_system_prompt(state, ai_flages.verbose)
-                print(f"System prompt: {system_prompt}")
-                print(f"Instruction: {user_prompt}")
+                ai_command, can_run = get_ai_command(user_cmd, state)
 
-                print("DEBUG: calling run_local_ai...", file=sys.stderr)
-                ai_response = get_ai_response(system_prompt, user_prompt)
-                ai_response = ai_response["message"]["content"]
-                ai_command = parse_ai_response(ai_response)
-
-                if ai_command is None:
-                    print("Ai can't generate output!")
+                if not ai_command or not can_run:
                     continue
-
-                command_risk = check_command_safety(ai_command)
-
-                if command_risk == CommandRisk.DANGEROUS:
-                    print("Dangerous command -f is disabled!")
-                    ai_flages.forsed = False
-
-                if not ai_flages.forsed:
-                    user_input = input(f"Run this command {ai_command!r}? [y/N] ").lower()
-
-                    if user_input not in {"y", "yes", "no", "n", ""}:
-                        print("Invalid input!")
-                        continue
-
-                    if not user_input or user_input[0].lower() == "n":
-                        print("Canceled!")
-                        continue
 
         except KeyboardInterrupt:
             print()

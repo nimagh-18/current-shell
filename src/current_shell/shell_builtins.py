@@ -1,65 +1,34 @@
+from __future__ import annotations
+
 import functools
 import os
 import shutil
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from current_shell.job_manage import Job, JobStatus
 from current_shell.path import PathResolver
+from current_shell.shell_builtin_registry import BuiltinRegistry
 from current_shell.shell_errors import ExitException
-from current_shell.shell_state import ShellState
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from current_shell.shell_builtin_registry import BuiltinFunc
+    from current_shell.shell_state import ShellState
 
 resolver = PathResolver()
+builtin_registry = BuiltinRegistry()
 
 # All builtins have the same signature: (state, args) -> int
 # args[0] is always the command name (like in Bash), args[1:] are arguments.
-
-
-@dataclass(frozen=True)
-class BuiltinSpec:
-    name: str
-    func: Callable[[ShellState, list[str]], int]
-    summary: str
-    usage: str | None = None
-
-
-BUILTINS: dict[str, BuiltinSpec] = {}
-
-
-def _extract_summary_and_usage(func: Callable[[ShellState, list[str]], int]) -> tuple[str, str | None]:
-    doc = (func.__doc__ or "").strip()
-    if not doc:
-        return "", None
-
-    lines = [line.strip() for line in doc.splitlines() if line.strip()]
-    summary = lines[0]
-
-    usage = None
-    for i, line in enumerate(lines):
-        if line.lower().startswith("usage"):
-            if i + 1 < len(lines):
-                usage = lines[i + 1]
-            break
-
-    return summary, usage
-
-
-def register_builtin(name: str, func: Callable[[ShellState, list[str]], int]):
-    summary, usage = _extract_summary_and_usage(func)
-    BUILTINS[name] = BuiltinSpec(
-        name=name,
-        func=func,
-        summary=summary,
-        usage=usage,
-    )
 
 
 def builtin_args_check(
     min_count: int | None = None,
     max_count: int | None = None,
     message: str = "",
-) -> Callable[..., Callable[[ShellState, list[str]], int]]:
+) -> Callable[..., BuiltinFunc]:
     """Decorator to check argument count for builtins.
 
     Args:
@@ -68,7 +37,7 @@ def builtin_args_check(
         message: Custom error message to display on argument count mismatch.
     """
 
-    def decorator(func: Callable[[ShellState, list[str]], int]) -> Callable[[ShellState, list[str]], int]:
+    def decorator(func: BuiltinFunc) -> BuiltinFunc:
         @functools.wraps(func)
         def wrapper(state: ShellState, args: list[str]) -> int:
             arg_count = len(args)
@@ -97,13 +66,14 @@ def builtin_cd(state: ShellState, args: list[str]) -> int:
     target = state.get_env("HOME", "") if len(args) == 1 else args[1]
 
     success, message = resolver.change_dir(target)
-    state.environment.set("PWD", str(resolver.cwd))
-    state.environment.set("OLDPWD", str(resolver.oldpwd))
 
     if not success:
         print(message, file=sys.stderr)
         state.last_exit_code = 1
         return 1
+
+    state.environment.set("PWD", str(resolver.cwd))
+    state.environment.set("OLDPWD", str(resolver.oldpwd))
 
     state.last_exit_code = 0
     return 0
@@ -470,9 +440,9 @@ def fg(state: ShellState, args: list[str]) -> int:
         return 1
 
     try:
-        job_index = -1 if len(args) == 1 else int(args[3])
+        job_index = -1 if len(args) == 1 else int(args[1])
     except ValueError:
-        print(f"fg: {args[3]}: invalid job id", file=sys.stderr)
+        print(f"fg: {args[1]}: invalid job id", file=sys.stderr)
         state.last_exit_code = 1
         return 1
     job: Job | None = state.jobs.get_job_by_index(job_index)
@@ -556,28 +526,34 @@ def builtin_help(state: ShellState, args: list[str]) -> int:
     # no arguments: list all builtins with summaries
     if len(args) == 1:
         print("Builtins:")
-        for name in sorted(BUILTINS):
-            spec = BUILTINS[name]
+
+        max_builtin_name_length = max((len(name) for name in builtin_registry.names()), default=0)
+
+        for name in sorted(builtin_registry.names()):
+            spec = builtin_registry[name]
+
             # cd        Change the current working directory.
-            print(f"  {name:{_max_builtin_name_length + 5}} {spec.summary}")
+            print(f"  {name:{max_builtin_name_length + 5}} {spec.summary}")
         state.last_exit_code = 0
         return 0
 
     # help <command>
     name = args[1]
-    spec = BUILTINS.get(name)
-    if spec is None:
+
+    try:
+        spec = builtin_registry[name]
+    except KeyError:
         print(f"help: no help topic for {name}", file=sys.stderr)
         state.last_exit_code = 1
         return 1
-
-    print(f"{name}:")
-    if spec.usage:
-        print(f"  {spec.usage}")
-    print()
-    print(f"  {spec.summary}")
-    state.last_exit_code = 0
-    return 0
+    else:
+        print(f"{name}:")
+        if spec.usage:
+            print(f"  {spec.usage}")
+        print()
+        print(f"  {spec.summary}")
+        state.last_exit_code = 0
+        return 0
 
 
 @builtin_args_check(min_count=2, max_count=2, message="which: usage: which NAME")
@@ -589,7 +565,7 @@ def which(state: ShellState, args: list[str]) -> int:
     """
     name = args[1]
 
-    if name in BUILTIN_COMMANDS:
+    if name in builtin_registry:
         print(f"{name}: shell built-in command")
         state.last_exit_code = 0
         return 0
@@ -605,7 +581,7 @@ def which(state: ShellState, args: list[str]) -> int:
     return 0
 
 
-for name, func in {
+_command_name_to_func: dict[str, BuiltinFunc] = {
     "cd": builtin_cd,
     "echo": builtin_echo,
     "which": which,
@@ -623,12 +599,7 @@ for name, func in {
     "jobs": jobs,
     "fg": fg,
     "help": builtin_help,
-}.items():
-    register_builtin(name, func)
-
-_max_builtin_name_length = max((len(name) for name in BUILTINS), default=0)
-
-BUILTINS_TO_FUNCS: dict[str, Callable[[ShellState, list[str]], int]] = {
-    name: spec.func for name, spec in BUILTINS.items()
 }
-BUILTIN_COMMANDS: frozenset[str] = frozenset(BUILTINS.keys())
+
+for name, func in _command_name_to_func.items():
+    builtin_registry.register(name, func)

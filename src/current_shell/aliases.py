@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, Self
 from current_shell.name_validation import is_valid_name
 from current_shell.shell_errors import (
     AliasExpansionLoopError,
+    AliasImportError,
     AliasInvalidNameError,
     AliasNotFoundError,
 )

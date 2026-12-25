@@ -1,3 +1,4 @@
+import sys
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -227,3 +228,41 @@ def check_command_safety(cmd: str) -> CommandRisk:
         if token in bash_cmd_start_tokens:
             return CommandRisk.SAFE
     return CommandRisk.UNKNOWN
+
+
+def get_ai_command(user_cmd: str, state: ShellState) -> tuple[str, bool]:
+    user_cmd_no_prefix = user_cmd[len("ai: ") :]
+
+    user_prompt, flags = parse_prompt(user_cmd_no_prefix, {"v", "f"})
+    ai_flages = get_flag_obj(flags)
+    system_prompt = get_system_prompt(state, ai_flages.verbose)
+    print(f"System prompt: {system_prompt}")
+    print(f"Instruction: {user_prompt}")
+
+    print("DEBUG: calling run_local_ai...", file=sys.stderr)
+    ai_response = get_ai_response(system_prompt, user_prompt)
+    ai_response = ai_response["message"]["content"]
+    ai_command = parse_ai_response(ai_response)
+
+    if ai_command is None:
+        print("Ai can't generate output!")
+        return "", False
+
+    command_risk = check_command_safety(ai_command)
+
+    if command_risk == CommandRisk.DANGEROUS:
+        print("Dangerous command -f is disabled!")
+        ai_flages.forsed = False
+
+    if not ai_flages.forsed:
+        user_input = input(f"Run this command {ai_command!r}? [y/N] ").lower()
+
+        if user_input not in {"y", "yes", "no", "n", ""}:
+            print("Invalid input!")
+            return ai_command, False
+
+        if not user_input or user_input[0].lower() == "n":
+            print("Canceled!")
+            return ai_command, False
+
+    return ai_command, True

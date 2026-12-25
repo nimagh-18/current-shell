@@ -15,14 +15,14 @@ from typing import TYPE_CHECKING
 
 from current_shell.job_manage import JobManager
 from current_shell.prompt import PromptRenderer
+from current_shell.shell_builtins import builtin_registry
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from prompt_toolkit.history import FileHistory
 
     from current_shell.aliases import AliasManager
     from current_shell.environment import Environment
+    from current_shell.shell_builtin_registry import BuiltinFunc
     from current_shell.shell_options import Options
 
 
@@ -112,9 +112,7 @@ class ShellState:
         self.themes_path = Path(__file__).parent / "themes"
         self._current_theme = self.themes_path / "theme_monokai.json"
 
-        from current_shell.shell_builtins import BUILTINS_TO_FUNCS
-
-        self.builtins: dict[str, Callable[[ShellState, list[str]], int]] = BUILTINS_TO_FUNCS
+        self.builtins: dict[str, BuiltinFunc] = {name: spec.func for name, spec in builtin_registry.all_builtins()}
 
     # ------------------------------------------------------------------
     # Exit code ($?)
@@ -267,7 +265,7 @@ class ShellState:
             environment=self.environment,  # shallow ref; subshell will copy if needed
             options=self.options,
             aliases=self.aliases,
-            history=self.history,
+            history_path=self.history_path,
             interactive=False,  # subshells are non-interactive by default
             login_shell=False,
         )
